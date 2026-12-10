@@ -5,7 +5,7 @@
   "semanticHighlighting": true,
   "colors": {
     "editor.background": "#1E1F22",
-    "editor.foreground": "#BCBEC4",
+    "editor.foreground": "#D4D4D4",
     "editorCursor.foreground": "#CED0D6",
     "editor.lineHighlightBackground": "#26282E",
     "editor.selectionBackground": "#2E436E",
@@ -97,9 +97,8 @@
       }
     },
     {
-      "name": "Comments",
+      "name": "Ond comments",
       "scope": [
-        "comment",
         "comment.line.double-slash.ond",
         "comment.block.ond"
       ],
@@ -321,5 +320,6 @@
     "variable:ond": "#BCBEC4",
     "variable.readonly:ond": "#C77DBB",
     "receiver:ond": "#4EADE5"
-  }
+  },
+  "include": "./vscode-dark-plus-standard-syntax.json"
 }
