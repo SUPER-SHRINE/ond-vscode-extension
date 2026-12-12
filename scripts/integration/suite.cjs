@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { assertExpectedDiagnostic } = require('./diagnostics.cjs');
-const { supportsCompatibility } = require('./compatibility.cjs');
+const { supportsCompatibility,usesOnd060Fixture } = require('./compatibility.cjs');
 const root = process.env.OND_TEST_ROOT;
 assert(root, 'OND_TEST_ROOT is required');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -46,6 +46,7 @@ exports.run = async () => {
     const labels=completions?.items.map(i=>typeof i.label==='string'?i.label:i.label.label)||[];
     assert(labels.includes('sumTo'),'sumTo completion missing');record('completion_sumTo',true);
     if(supportsCompatibility(process.env.OND_EXPECTED_LSP_VERSION)) {
+      const ond060=usesOnd060Fixture(process.env.OND_EXPECTED_LSP_VERSION);
       const compatUri=vscode.Uri.file(path.join(root,'project/compatibility.ond'));
       const compatDoc=await vscode.workspace.openTextDocument(compatUri);
       await vscode.window.showTextDocument(compatDoc);
@@ -53,10 +54,11 @@ exports.run = async () => {
         const items=await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider',compatUri);
         const flatten=nodes=>(nodes||[]).flatMap(item=>[item,...flatten(item.children)]);
         const names=flatten(items).map(item=>item.name);
-        return names.includes('interface')&&names.includes('asm')&&names.includes('UseImports')?names:null;
-      },'0.4 compatibility symbols');
-      await until(()=>vscode.languages.getDiagnostics(compatUri).filter(d=>d.severity===0).length===0,'0.4 compatibility diagnostics');
-      record('ond_040_compatibility',{symbols:compatSymbols,errors:0});
+        const expectedSymbols=ond060?['asm','UseImports']:['interface','asm','UseImports'];
+        return expectedSymbols.every(name=>names.includes(name))?names:null;
+      },'compatibility symbols');
+      await until(()=>vscode.languages.getDiagnostics(compatUri).filter(d=>d.severity===0).length===0,'compatibility diagnostics');
+      record(ond060?'ond_060_compatibility':'ond_040_compatibility',{symbols:compatSymbols,errors:0});
       const asmText=compatDoc.getText();
       const asmOffset=asmText.indexOf('r1 <- value')+'r1 <- '.length;
       const asmCompletions=await until(async()=>{
@@ -65,7 +67,7 @@ exports.run = async () => {
         return labels.includes('value')?labels:null;
       },'inline assembly input expression completion');
       record('asm_header_uses_ond_completion',asmCompletions.includes('value'));
-      assert.equal(vscode.languages.getDiagnostics(compatUri).filter(d=>d.severity===0).length,0,'asm() ordinary function and inline assembly header should parse');
+      assert.equal(vscode.languages.getDiagnostics(compatUri).filter(d=>d.severity===0).length,0,'compatibility assembly fixture should parse');
       const compatText=compatDoc.getText();
       const completionOffset=compatText.indexOf('math.Add')+'math.'.length;
       const importedCompletions=await until(async()=>{
@@ -102,15 +104,17 @@ exports.run = async () => {
         await wait(1500);
         await until(()=>vscode.languages.getDiagnostics(compatUri).filter(d=>d.severity===0).length===0,'unqualified internal import cleared');
         record('unqualified_internal_import_cleared',true);
-        const invalidCompat=compatText.replace('func interface() {}','type Legacy interface {}');
+        const invalidCompat=ond060
+          ? compatText.replace('func UseImports','func interface() {}\nfunc UseImports')
+          : compatText.replace('func interface() {}','type Legacy interface {}');
         await editCompat(invalidCompat);
         await wait(1500);
-        await until(()=>vscode.languages.getDiagnostics(compatUri).some(d=>d.severity===0),'obsolete interface declaration diagnostic');
-        record('obsolete_interface_declaration_rejected',true);
+        await until(()=>vscode.languages.getDiagnostics(compatUri).some(d=>d.severity===0),ond060?'reserved interface identifier diagnostic':'obsolete interface declaration diagnostic');
+        record(ond060?'reserved_interface_identifier_rejected':'obsolete_interface_declaration_rejected',true);
         await editCompat(compatText);
         await wait(1500);
-        await until(()=>vscode.languages.getDiagnostics(compatUri).filter(d=>d.severity===0).length===0,'obsolete interface declaration cleared');
-        record('obsolete_interface_declaration_cleared',true);
+        await until(()=>vscode.languages.getDiagnostics(compatUri).filter(d=>d.severity===0).length===0,ond060?'reserved interface identifier cleared':'obsolete interface declaration cleared');
+        record(ond060?'reserved_interface_identifier_cleared':'obsolete_interface_declaration_cleared',true);
       } finally {
         if(compatDoc.getText()!==compatText)await editCompat(compatText);
       }

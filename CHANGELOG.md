@@ -2,6 +2,14 @@
 
 この文書では、Ond VS Code Extensionの利用者向け変更を記録します。
 
+## 0.6.0
+
+### 変更
+
+- Ond 0.6.0を正式採用し、commit `5857d5109d2b17fbf41644448dc2e2f939f44804`とlock SHA-256 `75d49b44fa49978a26f9ffb59289d04cf7cbda7de50352fdd42315a79d54e764`を固定
+- 文書整形とescape解析位置を示すhoverを利用可能に
+- Ond Dark ThemeへVS Code標準の構文配色を適用
+
 ## 0.5.0
 
 ### 変更
