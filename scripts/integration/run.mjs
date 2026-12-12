@@ -10,7 +10,7 @@ import { verifyServer } from "../ond-sync/server.mjs";
 import { OND_NOTICE_FILES,requiresNotices } from "../ond-sync/archive.mjs";
 import { testPolicy } from "../ond-sync/test-policy.mjs";
 import { getPlatform } from "../platform.mjs";
-import { supportsCompatibility } from "./compatibility.cjs";
+import { supportsCompatibility,usesOnd060Fixture } from "./compatibility.cjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -59,7 +59,10 @@ if(supportsCompatibility(metadata.version)) {
     writeFileSync(join(project, "math", "math.ond"), "package math\nfunc Add(left: u32, right: u32) -> u32 { return left + right }\n");
     writeFileSync(join(library, "ond.toml"), '[project]\nname = "shared"\n');
     writeFileSync(join(library, "shared.ond"), "package shared\nfunc SharedFunction() -> u32 { return 1 }\n");
-    writeFileSync(join(project, "compatibility.ond"), 'package main\nimport "hostapp/math"\nimport "shared"\nfunc interface() {}\nfunc asm() -> u32 { return 1 as u32 }\nfunc UseImports(value: u32) { _ = math.Add(1 as u32, 2 as u32); _ = shared.SharedFunction(); _ = asm(); asm (r1 <- value) { ADD r2, r1, r0, 0 } }\n');
+    const compatibilitySource = usesOnd060Fixture(metadata.version)
+        ? 'package main\nimport "hostapp/math"\nimport "shared"\nfunc asm() -> u32 { return 1 as u32 }\nfunc UseImports(value: u32) { _ = math.Add(1 as u32, 2 as u32); _ = shared.SharedFunction(); _ = asm(); unsafe { asm (r1 <- value) { ADD r2, r1, r0, 0 } } }\n'
+        : 'package main\nimport "hostapp/math"\nimport "shared"\nfunc interface() {}\nfunc asm() -> u32 { return 1 as u32 }\nfunc UseImports(value: u32) { _ = math.Add(1 as u32, 2 as u32); _ = shared.SharedFunction(); _ = asm(); asm (r1 <- value) { ADD r2, r1, r0, 0 } }\n';
+    writeFileSync(join(project, "compatibility.ond"), compatibilitySource);
     writeFileSync(join(project, "test.ond"), "package main\nfunc TestOnlyHelper() {}\ntype TestOnlyType struct { TestOnlyField: u32 }\nvar TestOnlyValue: TestOnlyType\nfunc (value: TestOnlyType) testOnlyMethod() {}\nfunc TestCompletion() { TestOnlyHelper() }\n");
     writeFileSync(join(project, "helpers_test.ond"), "package main\nfunc SuffixOnlyHelper() {}\n");
     writeFileSync(join(project, "roles.ond"), 'package main\nfunc CommonCandidate() {}\nfunc Outside() {\n    \n}\nrole Debug {\n    func DebugCandidate() {}\n    func InDebug() {\n        \n    }\n}\nrole Release {\n    func ReleaseCandidate() {}\n    func InRelease() {\n        \n    }\n}\n');
