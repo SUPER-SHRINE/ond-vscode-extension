@@ -6,7 +6,13 @@
       "include": "#asm-statement"
     },
     {
+      "include": "#array-literal-type"
+    },
+    {
       "include": "#comments"
+    },
+    {
+      "include": "#typed-signature"
     },
     {
       "include": "#function-declarations"
@@ -19,6 +25,9 @@
     },
     {
       "include": "#numbers"
+    },
+    {
+      "include": "#type-contexts"
     },
     {
       "include": "#builtin-functions"
@@ -53,7 +62,7 @@
       "patterns": [
         {
           "name": "support.function.builtin.ond",
-          "match": "(?<![\\p{L}\\p{Nd}_.])(?:len|cap|append|make|delete|here)(?![\\p{L}\\p{Nd}_])(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\()"
+          "match": "(?<![\\p{L}\\p{Nd}_.])(?:len|cap|append|delete|here)(?![\\p{L}\\p{Nd}_])(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\()"
         }
       ]
     },
@@ -67,6 +76,19 @@
           "name": "comment.block.ond",
           "begin": "/\\*",
           "end": "\\*/"
+        }
+      ]
+    },
+    "declaration-comments": {
+      "patterns": [
+        {
+          "comment": "Keep comment text separate from the declaration's closing delimiters.",
+          "name": "comment.line.double-slash.ond",
+          "begin": "//",
+          "end": "^"
+        },
+        {
+          "include": "#comments"
         }
       ]
     },
@@ -107,10 +129,6 @@
         {
           "name": "keyword.control.ond",
           "match": "(?<![\\p{L}\\p{Nd}_])(?:break|continue|defer|else|fallthrough|for|in|if|return|switch|case|default|trap|unsafe)(?![\\p{L}\\p{Nd}_])"
-        },
-        {
-          "name": "keyword.operator.word.ond",
-          "match": "\\bas\\b"
         },
         {
           "name": "keyword.other.ond",
@@ -246,8 +264,21 @@
     "declarations": {
       "patterns": [
         {
-          "name": "storage.type.declaration.ond",
-          "match": "\\boperator(?=\\s*\\(\\s*[\\p{L}_][\\p{L}\\p{Nd}_]*\\s*:\\s*[^)]*\\)\\s*[+*/%-])"
+          "begin": "\\boperator\\b(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\((?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*[\\p{L}_][\\p{L}\\p{Nd}_]*(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*:(?:[^)/]|/(?![/*])|/\\*(?:[^*]|\\*(?!/))*\\*/)*(?:\\)(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*(?:[+*%-]|/(?![/*]))|(?:/\\*(?:(?!\\*/).)*|//.*)?$))",
+          "beginCaptures": {
+            "0": {
+              "name": "storage.type.declaration.ond"
+            }
+          },
+          "end": "(?=[{};]|\\b(?:package|import|const|var|type|func|operator)\\b)",
+          "patterns": [
+            {
+              "include": "#parameter-list"
+            },
+            {
+              "include": "$self"
+            }
+          ]
         },
         {
           "name": "storage.type.declaration.ond",
@@ -259,7 +290,7 @@
       "patterns": [
         {
           "name": "support.type.builtin.ond",
-          "match": "(?<![\\p{L}\\p{Nd}_.])map(?![\\p{L}\\p{Nd}_])(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\[[^\\]\\r\\n]*(?:\\](?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*[\\p{L}_*\\[]|$))"
+          "match": "(?<![\\p{L}\\p{Nd}_.])map(?![\\p{L}\\p{Nd}_])(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\[(?:[^\\]/]|/(?![/*])|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\](?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*(?!(?:as|in)\\b)[\\p{L}_])"
         },
         {
           "name": "support.type.builtin.ond",
@@ -268,6 +299,473 @@
         {
           "name": "entity.name.type.ond",
           "match": "(?<=\\btype\\s)([A-Za-z_][A-Za-z0-9_]*)"
+        }
+      ]
+    },
+    "type-contexts": {
+      "patterns": [
+        {
+          "begin": "\\b(?:var|const)\\b",
+          "beginCaptures": {
+            "0": {
+              "name": "storage.type.declaration.ond"
+            }
+          },
+          "end": "(?<=\\))|(?=\\S)",
+          "applyEndPatternLast": true,
+          "patterns": [
+            {
+              "include": "#declaration-list"
+            },
+            {
+              "include": "#variable-spec"
+            }
+          ]
+        },
+        {
+          "begin": "\\bas\\b",
+          "beginCaptures": {
+            "0": {
+              "name": "keyword.operator.word.ond"
+            }
+          },
+          "end": "(?=\\S)",
+          "applyEndPatternLast": true,
+          "patterns": [
+            {
+              "include": "#type-prefixes"
+            }
+          ]
+        },
+        {
+          "include": "#type-members"
+        },
+        {
+          "begin": "\\btype\\b",
+          "beginCaptures": {
+            "0": {
+              "name": "storage.type.declaration.ond"
+            }
+          },
+          "end": "(?<=\\))|(?<=[\\p{L}\\p{Nd}_])(?<!\\btype)|(?=\\b(?:struct|interface|func)\\b)|(?=\\S)(?![\\p{L}_]|\\(|/\\*|//)",
+          "patterns": [
+            {
+              "include": "#declaration-comments"
+            },
+            {
+              "include": "#declaration-list"
+            },
+            {
+              "begin": "[\\p{L}_][\\p{L}\\p{Nd}_]*",
+              "beginCaptures": {
+                "0": {
+                  "name": "entity.name.type.ond"
+                }
+              },
+              "end": "(?!(?:struct|interface|func)\\b)[\\p{L}_][\\p{L}\\p{Nd}_]*|(?=\\S)",
+              "endCaptures": {
+                "0": {
+                  "patterns": [
+                    {
+                      "include": "#types"
+                    }
+                  ]
+                }
+              },
+              "applyEndPatternLast": true,
+              "patterns": [
+                {
+                  "include": "#type-prefixes"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "begin": "(?<![\\p{L}\\p{Nd}_.])(make)((?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*)(\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "support.function.builtin.ond"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#comments"
+                }
+              ]
+            },
+            "3": {
+              "name": "punctuation.section.parens.ond"
+            }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.parens.ond"
+            }
+          },
+          "patterns": [
+            {
+              "begin": "(?<=\\()",
+              "end": ",|(?=\\))",
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.separator.ond"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#type-prefixes"
+                },
+                {
+                  "include": "#nested-parens"
+                },
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "include": "#nested-parens"
+            },
+            {
+              "include": "$self"
+            }
+          ]
+        }
+      ]
+    },
+    "declaration-list": {
+      "begin": "\\(",
+      "end": "\\)",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.parens.ond"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.parens.ond"
+        }
+      },
+      "patterns": [
+        {
+          "begin": "(?:^|(?<=[(;])|(?<=\\*/))((?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*)([\\p{L}_][\\p{L}\\p{Nd}_]*)(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)+[\\p{L}_*\\[])",
+          "beginCaptures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#comments"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.ond"
+            }
+          },
+          "end": "(?=\\S)",
+          "applyEndPatternLast": true,
+          "patterns": [
+            {
+              "include": "#type-prefixes"
+            }
+          ]
+        },
+        {
+          "begin": "(?:^|(?<=[(;])|(?<=\\*/))((?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*)([\\p{L}_][\\p{L}\\p{Nd}_]*)(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*(?:,|:(?!=)))",
+          "beginCaptures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#comments"
+                }
+              ]
+            }
+          },
+          "end": "(?=\\S)",
+          "applyEndPatternLast": true,
+          "patterns": [
+            {
+              "include": "#variable-spec"
+            }
+          ]
+        },
+        {
+          "comment": "Resume the declaration list immediately after a leading block comment.",
+          "begin": "(?:^|(?<=[(;]))[ \\t]*(?=/\\*)",
+          "end": "(?<=\\*/)",
+          "patterns": [
+            {
+              "include": "#comments"
+            }
+          ]
+        },
+        {
+          "include": "#nested-parens"
+        },
+        {
+          "include": "#ond-block"
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    "variable-spec": {
+      "patterns": [
+        {
+          "include": "#declaration-comments"
+        },
+        {
+          "match": "[\\p{L}_][\\p{L}\\p{Nd}_]*(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*(?:,|:(?!=)))"
+        },
+        {
+          "name": "punctuation.separator.ond",
+          "match": ","
+        },
+        {
+          "include": "#type-annotation"
+        }
+      ]
+    },
+    "type-annotation": {
+      "begin": ":(?!=)",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.separator.ond"
+        }
+      },
+      "end": "(?=\\S)",
+      "applyEndPatternLast": true,
+      "patterns": [
+        {
+          "include": "#type-prefixes"
+        }
+      ]
+    },
+    "typed-signature": {
+      "begin": "\\bfunc\\b",
+      "end": "(?<=\\))(?!(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*[\\p{L}_][\\p{L}\\p{Nd}_]*(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\()|(?=\\S)",
+      "applyEndPatternLast": true,
+      "beginCaptures": {
+        "0": {
+          "name": "storage.type.declaration.ond"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#declaration-comments"
+        },
+        {
+          "name": "entity.name.function.declaration.ond",
+          "match": "[\\p{L}_][\\p{L}\\p{Nd}_]*(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\()"
+        },
+        {
+          "include": "#parameter-list"
+        }
+      ]
+    },
+    "parameter-list": {
+      "begin": "\\(",
+      "end": "\\)",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.parens.ond"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.parens.ond"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#typed-parameters"
+        }
+      ]
+    },
+    "typed-parameters": {
+      "patterns": [
+        {
+          "include": "#type-annotation"
+        },
+        {
+          "include": "#type-prefixes"
+        },
+        {
+          "include": "#nested-parens"
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    "type-members": {
+      "begin": "\\b(?:struct|interface)\\b",
+      "end": "(?<=\\})|(?=\\S)(?!\\{|/\\*|//)",
+      "beginCaptures": {
+        "0": {
+          "name": "storage.type.declaration.ond"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#declaration-comments"
+        },
+        {
+          "include": "#member-list"
+        }
+      ]
+    },
+    "member-list": {
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.ond"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.ond"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#typed-signature"
+        },
+        {
+          "include": "#type-annotation"
+        },
+        {
+          "begin": "[\\p{L}_][\\p{L}\\p{Nd}_]*(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\()",
+          "end": "(?<=\\))|(?=\\S)(?!\\(|/\\*|//)",
+          "beginCaptures": {
+            "0": {
+              "name": "entity.name.function.call.ond"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "include": "#parameter-list"
+            }
+          ]
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    "array-literal-type": {
+      "patterns": [
+        {
+          "begin": "(?<=\\])(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*map(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\[)",
+          "end": "(?=\\S)",
+          "applyEndPatternLast": true,
+          "patterns": [
+            {
+              "include": "#type-prefixes"
+            }
+          ]
+        },
+        {
+          "comment": "Skip comments at an operand start and require an array bound before interpreting a pointer prefix.",
+          "begin": "(?:^|(?<=[(\\[{,:=;+*%&|^!<>-])|(?<=/)(?<!\\*/)|(?<=\\breturn)|(?<=\\bcase)|(?<=\\bin)|(?<=\\bif)|(?<=\\bswitch)|(?<=\\bfor)|(?<=\\bdefer))[ \\t]*(?=\\[|/\\*)",
+          "end": "(?=\\S)",
+          "applyEndPatternLast": true,
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "begin": "(?=\\[)",
+              "end": "(?=\\S)",
+              "applyEndPatternLast": true,
+              "patterns": [
+                {
+                  "include": "#type-prefixes"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "type-prefixes": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "begin": "(?<![\\p{L}\\p{Nd}_])(map)((?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*)(\\[)",
+          "beginCaptures": {
+            "1": {
+              "name": "support.type.builtin.ond"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#comments"
+                }
+              ]
+            },
+            "3": {
+              "name": "punctuation.section.brackets.ond"
+            }
+          },
+          "end": "\\]",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.brackets.ond"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#type-prefixes"
+            },
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        {
+          "include": "#array-type-prefix"
+        },
+        {
+          "name": "keyword.operator.ond",
+          "match": "\\*"
+        },
+        {
+          "match": "\\braw(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\*)"
+        },
+        {
+          "name": "punctuation.accessor.ond",
+          "match": "\\.\\.\\."
+        }
+      ]
+    },
+    "array-type-prefix": {
+      "begin": "\\[",
+      "end": "\\]",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.brackets.ond"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.brackets.ond"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#array-type-prefix"
+        },
+        {
+          "include": "$self"
         }
       ]
     },
@@ -302,22 +800,23 @@
           }
         },
         {
-          "match": "(\\.)((?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*)([\\p{L}_][\\p{L}\\p{Nd}_]*)(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*(?:\\[[^\\]\\r\\n]*\\](?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*)?\\()",
-          "captures": {
-            "1": {
+          "begin": "(?<!\\.)\\.(?!\\.)",
+          "beginCaptures": {
+            "0": {
               "name": "punctuation.accessor.ond"
-            },
-            "2": {
-              "patterns": [
-                {
-                  "include": "#comments"
-                }
-              ]
-            },
-            "3": {
+            }
+          },
+          "end": "([\\p{L}_][\\p{L}\\p{Nd}_]*)(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*(?:\\[[^\\]\\r\\n]*\\](?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*)?\\()|(?=\\S)(?!/\\*|//)",
+          "endCaptures": {
+            "1": {
               "name": "entity.name.function.method.ond"
             }
-          }
+          },
+          "patterns": [
+            {
+              "include": "#comments"
+            }
+          ]
         },
         {
           "name": "entity.name.function.call.ond",
@@ -528,11 +1027,9 @@
           "name": "punctuation.separator.return-type.ond"
         }
       },
-      "end": "(?<=\\))|(?=\\S)(?!\\(|/\\*|//)",
+      "end": "(?=\\S)",
+      "applyEndPatternLast": true,
       "patterns": [
-        {
-          "include": "#comments"
-        },
         {
           "begin": "\\(",
           "beginCaptures": {
@@ -555,6 +1052,12 @@
               "match": "(?<![\\p{L}\\p{Nd}_])[\\p{L}_][\\p{L}\\p{Nd}_]*(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*:)"
             },
             {
+              "include": "#type-annotation"
+            },
+            {
+              "include": "#type-prefixes"
+            },
+            {
               "include": "#nested-parens"
             },
             {
@@ -564,6 +1067,9 @@
               "include": "$self"
             }
           ]
+        },
+        {
+          "include": "#type-prefixes"
         }
       ]
     }

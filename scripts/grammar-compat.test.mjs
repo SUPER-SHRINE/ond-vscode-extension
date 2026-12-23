@@ -29,10 +29,13 @@ function tokenize(source, root = grammar, states) {
         while (offset <= line.length) {
             assert(++steps < 2000, "grammar must make progress");
             const current = frames.at(-1).rule;
-            const candidates = current.end ? [{ regex: current.end, rule: current, kind: "end" }] : [];
+            const candidates = [];
+            const end = { regex: current.end, rule: current, kind: "end" };
+            if (current.end && !current.applyEndPatternLast) candidates.push(end);
             for (const rule of expand(current.patterns)) {
                 candidates.push({ regex: rule.match ?? rule.begin, rule, kind: rule.match ? "match" : "begin" });
             }
+            if (current.end && current.applyEndPatternLast) candidates.push(end);
             let next;
             for (const candidate of candidates) {
                 const regex = new RegExp(candidate.regex, candidate.regex.includes("\\p{") ? "dgu" : "dg");
@@ -503,5 +506,228 @@ test("allows comments between builtins, members, types, and result names", () =>
     check("func f() -> (name /*note*/: string) {}", [
         [0, "name", "variable.other.readwrite.ond"],
         [0, "note", "comment.block.ond"],
+    ]);
+});
+
+test("keeps indexed map variables distinct from map types", () => {
+    const mapType = "support.type.builtin.ond";
+    for (const expression of ["map[0] * 2", "map[i]*factor", "map[i] as u32", "map[i][0]", "map[i]"]) {
+        check(`return ${expression}`, [[0, "map", "!" + mapType]]);
+    }
+    for (const source of [
+        "var named: map",
+        "var field: u32 = map[i]*factor",
+        "var x: S = S{ Value: map[i] * n }",
+        "var x = data[:map[i]*n]",
+        "var x = data[0:map[i]*n]",
+        "case 1: map[i] *= n",
+        "var value = make([]u32, map[i]*factor)",
+    ]) {
+        check(source, [[0, "map", "!" + mapType]]);
+    }
+    check("x := map[i]*factor", [[0, ":=", "keyword.operator.ond"], [0, "map", "!" + mapType]]);
+    check("var byKey: map[/* key ] ! */ u32]string", [
+        [0, "map", mapType], [0, "key", "comment.block.ond"],
+    ]);
+    check("var nested: *[2][]map[u32]map[string]*Counter", [
+        [0, "map", mapType], [0, "map", mapType, 1],
+    ]);
+    for (const source of [
+        ["type T map[K]*V"],
+        ["var value = make(map[K]*V, 4)"],
+        ["var value = other as map[K]*V"],
+        ["func f() -> map[K]*V {}"],
+        ["func f() -> (map[K]*V, ok: bool) {}"],
+        ["func f(v: ...map[K]*V) {}"],
+        ["func ふ(x: map[K]*V) {}"],
+        ["func (v: V) F(x: map[K]*V) {}"],
+        ["operator (v: V) +(other: map[K]*V) -> V {}"],
+        ["type Callback func(map[K]*V) -> V"],
+        ["type T struct { V: map[K]*V }"],
+        ["type T interface { M(map[K]*V) }"],
+        ["type T interface { 日本語(map[K]*V) }"],
+        ["type ( Index map[K]*V )"],
+        ["var (", "  index: map[K]*V )"],
+        ["var value: /* type", " */ []map[K]*V"],
+        ["var value = make(", "    map[K]*V, 4)"],
+    ]) {
+        check(source, [[source.length - 1, "map", mapType]]);
+    }
+    check(["var next: map[", "    /* key ] */ K]V; return map[i]*factor"], [
+        [0, "map", mapType], [1, "key", "comment.block.ond"], [1, "map", "!" + mapType],
+    ]);
+    check("type T struct { here: func() -> string }", [[0, "func", "storage.type.declaration.ond"]]);
+});
+
+test("keeps member calls scoped after a newline or comment at the accessor", () => {
+    const method = "entity.name.function.method.ond";
+    for (const [source, commentScope] of [
+        [["s.", " here()"], null],
+        [["s. /* note", " */ here()"], "comment.block.ond"],
+        [["s. // note", " here()"], "comment.line.double-slash.ond"],
+    ]) {
+        check([...source, "here()"], [
+            [0, ".", "punctuation.accessor.ond"], [1, "here", method],
+            [1, "here", "!support.function.builtin.ond"], [2, "here", "support.function.builtin.ond"],
+            ...(commentScope ? [[0, "note", commentScope]] : []),
+        ]);
+    }
+    check(["s.", "field, here()", "s.field", "here()"], [
+        [1, "field", "!" + method], [1, "here", "support.function.builtin.ond"],
+        [2, "field", "!" + method], [3, "here", "support.function.builtin.ond"],
+    ]);
+});
+
+test("balances make arguments and limits the map type context to the first argument", () => {
+    check("asm(r1 <- len(make([]u32, 1))) { ADD r2,r1,r0,0 }", [
+        [0, "make", "support.function.builtin.ond"], [0, "ADD", keyword],
+    ]);
+    check(["var (", " x = make([]u32, 4)", " n: map[K]*V", ")"], [
+        [2, "map", "support.type.builtin.ond"],
+    ]);
+    check(["var (", " x = make(map[K]*V, choose((1), map[i]*factor), map[j]*factor)", " n: map[K]*V", ")"], [
+        [1, "map", "support.type.builtin.ond"], [1, "map[i]", "!support.type.builtin.ond"],
+        [1, "map[j]", "!support.type.builtin.ond"], [2, "map", "support.type.builtin.ond"],
+    ]);
+});
+
+test("recognizes interface parameters after a comment", () => {
+    check("type T interface { M /* gap */ (map[K]*V) }", [
+        [0, "gap", "comment.block.ond"], [0, "map", "support.type.builtin.ond"],
+    ]);
+});
+
+test("balances a receiver before parsing method parameters", () => {
+    check("func (v: V /* gap ) */) F(x: map[K]*V) {}", [
+        [0, "gap", "comment.block.ond"], [0, "map", "support.type.builtin.ond"],
+    ]);
+    check(["func (v:", " V) F(x: map[K]*V) {}", "here()"], [
+        [1, "map", "support.type.builtin.ond"], [2, "here", "support.function.builtin.ond"],
+    ]);
+});
+
+test("keeps declaration names across newlines and comments", () => {
+    check(["var a,", " b: map[u32]*Counter = map[i]*factor"], [
+        [1, "map", "support.type.builtin.ond"], [1, "map[i]", "!support.type.builtin.ond"],
+    ]);
+    check(["var a, /* c", " */ b: map[u32]*Counter"], [
+        [0, "/*", "comment.block.ond"], [1, "map", "support.type.builtin.ond"],
+    ]);
+});
+
+test("recognizes a raw pointer type across a comment", () => {
+    check("var p: raw /* address */ *map[u32]*Counter", [
+        [0, "address", "comment.block.ond"], [0, "map", "support.type.builtin.ond"],
+    ]);
+});
+
+test("continues type contexts after a declaration keyword at the end of a line", () => {
+    const definitions = [
+        ["type T struct", "{ F: map[u32]*u32 }"],
+        ["type T interface /* gap", " */ { M(map[u32]*u32) }"],
+        ["type T func", " (map[u32]*u32)"],
+        ["func // note", " Apply(x: map[u32]*u32) {}"],
+        ["func // note", " (v: V) F(x: map[u32]*u32) {}"],
+        ["type", " Index map[u32]*u32"],
+        ["type", " ( Index map[u32]*u32 )"],
+        ["type // alias", " Index map[u32]*u32"],
+        ["type // grouped)", " ( Index map[u32]*u32 )"],
+        ["var", " ( m: map[u32]*u32 )"],
+        ["const /* gap", " */ ( m: map[u32]*u32 = nil )"],
+    ];
+    for (const source of definitions) {
+        check([...source, "return map[i]*factor"], [
+            [1, "map", "support.type.builtin.ond"], [2, "map", "!support.type.builtin.ond"],
+        ]);
+    }
+    check(definitions[1], [[0, "gap", "comment.block.ond"]]);
+    check(definitions[3], [[0, "note", "comment.line.double-slash.ond"], [1, "Apply", label]]);
+    check(definitions[7], [[0, "alias", "comment.line.double-slash.ond"]]);
+    check(definitions[8], [[0, "grouped)", "comment.line.double-slash.ond"]]);
+});
+
+test("keeps closing delimiters inside declaration comments", () => {
+    for (const source of [
+        ["func // note)", " Apply(x: map[u32]*u32) {}"],
+        ["func // note)", " (v: V) Apply(x: map[u32]*u32) {}"],
+        ["type T func // note)", " (map[u32]*u32)"],
+        ["var // note)", " ( m: map[u32]*u32 )"],
+        ["const // note)", " ( m: map[u32]*u32 = nil )"],
+        ["type T struct // note}", " { F: map[u32]*u32 }"],
+        ["type T interface // note}", " { M(map[u32]*u32) }"],
+    ]) {
+        check([...source, "return map[i]*factor"], [
+            [0, "note", "comment.line.double-slash.ond"],
+            [1, "map", "support.type.builtin.ond"],
+            [1, "map", "!comment.line.double-slash.ond"],
+            [2, "map", "!support.type.builtin.ond"],
+        ]);
+    }
+});
+
+test("recognizes map element types after an array or slice literal prefix", () => {
+    for (const source of [
+        "var a = []map[u32]*u32{}",
+        "var a = [1]map[u32]*u32{}",
+        "var a = [...]map[u32][]u32{}",
+        "var a = []/* element */map[u32]*u32{}",
+        "var a = []*map[u32]*u32{}",
+        "var a = [1]*map[u32]*u32{}",
+        "var a = [...]*map[u32]*u32{}",
+        "var a = [1]raw *map[u32]*u32{}",
+        "return /* value */ [1]*map[u32]*u32{}",
+    ]) {
+        check(source, [[0, "map", "support.type.builtin.ond"]]);
+    }
+    for (const expression of ["map[i]*n", "a[0]*map[i]*n", "a [0]*map[i]*n", "a[map[i]*n]", "map[k]*V{}", "a[0]*map[k]*V{}", "a /* gap */ [0]*map[i]*n"]) {
+        check(`return ${expression}`, [[0, "map", "!support.type.builtin.ond"]]);
+    }
+});
+
+test("only starts an array literal type when a bracket follows operand comments", () => {
+    for (const prefix of ["[1]", "[]"]) {
+        check(["var a = /* gap", ` */ ${prefix}*map[u32]*u32{}`], [
+            [0, "gap", "comment.block.ond"], [1, "map", "support.type.builtin.ond"],
+        ]);
+    }
+    check(["var x = /* gap", " */ *map[i]*n"], [
+        [0, "gap", "comment.block.ond"], [1, "map", "!support.type.builtin.ond"],
+    ]);
+});
+
+test("resumes a grouped declaration after a multiline comment", () => {
+    for (const source of [
+        ["var ( /* fake )", " */ a: map[u32]*u32", ")"],
+        ["type (", " /* fake )", " */ T map[u32]*u32", ")"],
+        ["var ( a: u32; /* fake )", " */ b: map[u32]*u32", ")"],
+        ["type ( A u32; /* fake )", " */ B map[u32]*u32", ")"],
+    ]) {
+        check([...source, "return map[i]*n"], [
+            [source.length - 2, "map", "support.type.builtin.ond"],
+            [source.length, "map", "!support.type.builtin.ond"],
+        ]);
+    }
+});
+
+test("keeps arithmetic operator declarations distinct from removed operators and calls", () => {
+    const declaration = "storage.type.declaration.ond";
+    check(["operator (v:", " V) +(n: i32) -> V { return v }", "operator()"], [
+        [0, "operator", declaration], [1, "+", "keyword.operator.ond"], [2, "operator", call],
+    ]);
+    for (const operator of ["+", "-", "*", "/", "%"]) {
+        check(`operator (v: V) /* note */ ${operator}(n: i32) -> V { return v }`, [
+            [0, "operator", declaration], [0, "note", "comment.block.ond"],
+        ]);
+    }
+    for (const removed of ["[]", "[]=", "len()", "cap()"]) {
+        check(`operator (v: V) /* note */ ${removed} {}`, [
+            [0, "operator", "!" + declaration], [0, "note", "comment.block.ond"],
+        ]);
+    }
+    check(["operator (v: V) // note", " [] {}"], [
+        [0, "operator", "!" + declaration], [0, "note", "comment.line.double-slash.ond"],
+    ]);
+    check("operator(); operator(value) // a call", [
+        [0, "operator", call], [0, "operator", call, 1], [0, "a call", "comment.line.double-slash.ond"],
     ]);
 });
