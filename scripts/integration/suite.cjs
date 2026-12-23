@@ -96,7 +96,9 @@ exports.run = async () => {
         assert(await vscode.workspace.applyEdit(change));await compatDoc.save();
       };
       try {
-        await editCompat(compatText.replace('import "hostapp/math"','import "math"'));
+        const unqualifiedCompatText=compatText.replace('"hostapp/math"','"math"');
+        assert.notEqual(unqualifiedCompatText,compatText);
+        await editCompat(unqualifiedCompatText);
         await wait(1500);
         await until(()=>vscode.languages.getDiagnostics(compatUri).some(d=>d.severity===0),'unqualified internal import diagnostic');
         record('unqualified_internal_import_rejected',true);
@@ -162,8 +164,25 @@ exports.run = async () => {
     assert(hover?.length);record('hover',hover.length);
     const edit = async text => {
       const change=new vscode.WorkspaceEdit();change.replace(uri,new vscode.Range(doc.positionAt(0),doc.positionAt(doc.getText().length)),text);
-      assert(await vscode.workspace.applyEdit(change));await doc.save();
+      assert(await vscode.workspace.applyEdit(change));
+      assert(await doc.save());
     };
+    if(usesOnd060Fixture(process.env.OND_EXPECTED_LSP_VERSION)) {
+      const formatted='var answer: u32 = sumTo(10 as u32)';
+      const unformatted='var answer: u32=sumTo(10 as u32)';
+      const compact=original.replace(formatted,unformatted);
+      const editor=vscode.workspace.getConfiguration('editor',doc);
+      assert.notEqual(compact,original);
+      await edit(compact);
+      assert(fs.readFileSync(uri.fsPath,'utf8').includes(formatted),'Saving an Ond file must format it by default');
+      try {
+        await editor.update('formatOnSave',false,vscode.ConfigurationTarget.Workspace,true);
+        await edit(compact);
+        assert(fs.readFileSync(uri.fsPath,'utf8').includes(unformatted), 'Workspace language override must disable format on save');
+      } finally {
+        await editor.update('formatOnSave',undefined,vscode.ConfigurationTarget.Workspace,true);
+      }
+    }
     for(const [name,text,message] of [
       ['type_error',original.replace('sumTo(10 as u32)','true'),'boolean literal requires bool type'],
       ['syntax_error',original.replace('sumTo(10 as u32)',')'),'expected expression']
