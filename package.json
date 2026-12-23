@@ -35,6 +35,12 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "configurationDefaults": {
+      "[ond]": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "super-shrine.ond-vscode-ext"
+      }
+    },
     "languages": [
       {
         "id": "ond",
