@@ -2,6 +2,14 @@
 
 この文書では、Ond VS Code Extensionの利用者向け変更を記録します。
 
+## 0.7.0
+
+### 変更
+
+- Ond 0.7.0を正式採用し、commit `9aa3f695a8807bd0ae17d8ed59fb02dc9f2b7d94`とlock SHA-256 `c3f5b8caf65c103e8136f505f7614f9772e9746d43dc86bc89916544cfdb1f6e`を固定
+- `map[K]V`、`for ... in`、名前付き戻り値、`here()`、`delete()`などの構文色分けに対応
+- `sizeof`、`alignof`、`thisFile`、`thisLine`の組み込み強調を廃止
+
 ## 0.6.0
 
 ### 変更

@@ -1,33 +1,33 @@
 {
-  "commit": "5857d5109d2b17fbf41644448dc2e2f939f44804",
+  "commit": "9aa3f695a8807bd0ae17d8ed59fb02dc9f2b7d94",
   "contract": "manifest-v1",
   "manifest": {
-    "id": 864719507,
-    "name": "ond-0.6.0-manifest.json",
-    "sha256": "6345d8cec8e0288780d0e298c77e1348a8668dd58f1d6b0ef6df81c3b2e5f42e",
+    "id": 899057169,
+    "name": "ond-0.7.0-manifest.json",
+    "sha256": "7d0ecc0ae1e1a2f8a996017c99651aafdd114add675020c92b5fdbc15decc33a",
     "size": 761
   },
-  "releaseId": 477966038,
+  "releaseId": 487329221,
   "repository": "SUPER-SHRINE/ond",
   "repositoryId": 1404563628,
   "schemaVersion": 1,
-  "tag": "0.6.0",
+  "tag": "0.7.0",
   "targets": [
     {
       "archive": {
-        "id": 864719134,
-        "name": "ond-0.6.0-linux-x86_64.tar.gz",
-        "sha256": "b8df3a1b062ec3918911234870efa79eb084d56b5cf8c6d1ffc9cf6e7e74d656",
-        "size": 5959754
+        "id": 899056776,
+        "name": "ond-0.7.0-linux-x86_64.tar.gz",
+        "sha256": "d0a2673ea4bd78ed9b8a93e47e24067763565cc3c155549bf2f66b6e3d0440ce",
+        "size": 6118672
       },
       "binary": {
         "name": "ond-lsp",
-        "sha256": "6a26c1b360e847af0fb7c5d8cd9f3e4be98993c81efeccede69d7a0669eaf779"
+        "sha256": "0695daba2d2df68f279598cf5627deba330b1b39481185b33e32726677147fa9"
       },
       "checksum": {
-        "id": 864719216,
-        "name": "ond-0.6.0-linux-x86_64.tar.gz.sha256",
-        "sha256": "0d41025328a280a29e26583f579088395bf68872f23dcaaf760ab8d66226c1d2",
+        "id": 899056946,
+        "name": "ond-0.7.0-linux-x86_64.tar.gz.sha256",
+        "sha256": "52d469587595641a58058ee698127c23c1b2f4099f65b8c4ba894ca8c9e392eb",
         "size": 96
       },
       "rustTarget": "x86_64-unknown-linux-gnu",
@@ -35,24 +35,24 @@
     },
     {
       "archive": {
-        "id": 864719298,
-        "name": "ond-0.6.0-windows-x86_64.zip",
-        "sha256": "f8638a268180f0e09746072e10a60c40b2199f33df02993b4f4a9f8ab4d85439",
-        "size": 5446610
+        "id": 899057000,
+        "name": "ond-0.7.0-windows-x86_64.zip",
+        "sha256": "fcaabad0ffd17b6c4ac0b4e1273ed779918196f837c0141b36333d0a59013897",
+        "size": 5595791
       },
       "binary": {
         "name": "ond-lsp.exe",
-        "sha256": "01eba3e98fc71218f39fbe8638f7d1c77bf877554b1db21a3eb2829781bcffa4"
+        "sha256": "cff01c75cb6294ff24b0858b8e90ff8425f3d4bd282e002a88bfe8dce1d9f1d0"
       },
       "checksum": {
-        "id": 864719417,
-        "name": "ond-0.6.0-windows-x86_64.zip.sha256",
-        "sha256": "464f7df34b757a4c0cd74f7f2bbd43f21935b428d3954521f195f586288aa0ee",
+        "id": 899057093,
+        "name": "ond-0.7.0-windows-x86_64.zip.sha256",
+        "sha256": "922145b7c94ca1a7e16566806da5139b969a1dc10706bfa31264d5e6708d30d6",
         "size": 96
       },
       "rustTarget": "x86_64-pc-windows-msvc",
       "target": "windows-x86_64"
     }
   ],
-  "version": "0.6.0"
+  "version": "0.7.0"
 }
