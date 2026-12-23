@@ -20,10 +20,12 @@ Language Serverは拡張に同梱されているため、利用者がRustやNode
 
 - Ondファイルの構文色分け、コメント、括弧の入力支援
 - Language Serverによる診断、補完、型情報、escape解析位置の表示
-- 文書の整形
+- 文書の整形（保存時の自動整形は既定で有効）
 - 定義への移動（F12）と参照の検索（Shift+F12）
 - 変数や関数などの名前変更（F2）とsemantic highlighting
 - 「Ond Dark Theme」配色
+
+保存時の自動整形を無効にするには、`settings.json`の`[ond]`で`editor.formatOnSave`を`false`にしてください。
 
 名前変更はpackage名、import alias、組み込みsymbol、外部依存内の宣言には対応していません。\
 Ond 0.7.0の`map[K]V`、`for ... in`、名前付き戻り値、`here()`や`delete()`などを色分けします。
