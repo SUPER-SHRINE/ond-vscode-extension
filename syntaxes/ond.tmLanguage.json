@@ -42,6 +42,9 @@
       "include": "#brackets"
     },
     {
+      "include": "#result-list"
+    },
+    {
       "include": "#operators"
     }
   ],
@@ -50,11 +53,7 @@
       "patterns": [
         {
           "name": "support.function.builtin.ond",
-          "match": "\\balloc(?=\\s*\\[)"
-        },
-        {
-          "name": "support.function.builtin.ond",
-          "match": "\\b(?:alignof|free|len|new|sizeof|thisFile|thisLine)(?=\\s*\\()"
+          "match": "(?<![\\p{L}\\p{Nd}_.])(?:len|cap|append|make|delete|here)(?![\\p{L}\\p{Nd}_])(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\()"
         }
       ]
     },
@@ -107,7 +106,7 @@
       "patterns": [
         {
           "name": "keyword.control.ond",
-          "match": "\\b(?:break|continue|defer|else|for|if|return|trap)\\b"
+          "match": "(?<![\\p{L}\\p{Nd}_])(?:break|continue|defer|else|fallthrough|for|in|if|return|switch|case|default|trap|unsafe)(?![\\p{L}\\p{Nd}_])"
         },
         {
           "name": "keyword.operator.word.ond",
@@ -121,7 +120,7 @@
     },
     "role-block": {
       "name": "meta.role.ond",
-      "begin": "(\\brole\\b)(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)+(?:(?!(?:package|import|const|var|type|func|struct|return|defer|break|continue|if|else|for|true|false|nil|as|new)(?![\\p{L}\\p{Nd}_]))[\\p{L}_]|/\\*(?:(?!\\*/).)*$|//.*$))",
+      "begin": "(\\brole\\b)(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)+(?:(?!(?:package|import|const|var|type|func|struct|return|defer|break|continue|if|else|for|true|false|nil|as|interface|switch|case|default|fallthrough|in|unsafe)(?![\\p{L}\\p{Nd}_]))[\\p{L}_]|/\\*(?:(?!\\*/).)*$|//.*$))",
       "beginCaptures": {
         "0": {
           "name": "meta.role.header.ond"
@@ -130,7 +129,7 @@
           "name": "keyword.other.ond"
         }
       },
-      "end": "(?<=\\})|(?=(?:package|import|const|var|type|func|struct|return|defer|break|continue|if|else|for|true|false|nil|as|new)(?![\\p{L}\\p{Nd}_]))",
+      "end": "(?<=\\})|(?=(?:package|import|const|var|type|func|struct|return|defer|break|continue|if|else|for|true|false|nil|as|interface|switch|case|default|fallthrough|in|unsafe)(?![\\p{L}\\p{Nd}_]))",
       "patterns": [
         {
           "include": "#comments"
@@ -192,7 +191,7 @@
         }
       ]
     },
-    "asm-binding-nested": {
+    "nested-parens": {
       "name": "meta.group.ond",
       "begin": "\\(",
       "end": "\\)",
@@ -201,12 +200,22 @@
           "include": "#comments"
         },
         {
-          "include": "#asm-binding-nested"
+          "include": "#nested-parens"
         },
         {
           "include": "$self"
         }
-      ]
+      ],
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.parens.ond"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.parens.ond"
+        }
+      }
     },
     "asm-body": {
       "name": "meta.asm.body.ond",
@@ -238,11 +247,11 @@
       "patterns": [
         {
           "name": "storage.type.declaration.ond",
-          "match": "\\boperator(?=\\s*\\(\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:)"
+          "match": "\\boperator(?=\\s*\\(\\s*[\\p{L}_][\\p{L}\\p{Nd}_]*\\s*:\\s*[^)]*\\)\\s*[+*/%-])"
         },
         {
           "name": "storage.type.declaration.ond",
-          "match": "\\b(?:const|func|struct|type|var)\\b"
+          "match": "\\b(?:const|func|interface|struct|type|var)\\b"
         }
       ]
     },
@@ -250,7 +259,11 @@
       "patterns": [
         {
           "name": "support.type.builtin.ond",
-          "match": "\\b(?:bool|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|q16|q32)\\b"
+          "match": "(?<![\\p{L}\\p{Nd}_.])map(?![\\p{L}\\p{Nd}_])(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\[[^\\]\\r\\n]*(?:\\](?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*[\\p{L}_*\\[]|$))"
+        },
+        {
+          "name": "support.type.builtin.ond",
+          "match": "(?<![\\p{L}\\p{Nd}_])(?:bool|string|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|q16|q32)(?![\\p{L}\\p{Nd}_])"
         },
         {
           "name": "entity.name.type.ond",
@@ -289,8 +302,22 @@
           }
         },
         {
-          "name": "entity.name.function.method.ond",
-          "match": "(?<=\\.)[A-Za-z_][A-Za-z0-9_]*(?=\\s*(?:\\[[^\\]\\r\\n]*\\]\\s*)?\\()"
+          "match": "(\\.)((?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*)([\\p{L}_][\\p{L}\\p{Nd}_]*)(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*(?:\\[[^\\]\\r\\n]*\\](?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*)?\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.ond"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#comments"
+                }
+              ]
+            },
+            "3": {
+              "name": "entity.name.function.method.ond"
+            }
+          }
         },
         {
           "name": "entity.name.function.call.ond",
@@ -318,11 +345,7 @@
       "patterns": [
         {
           "name": "keyword.operator.ond",
-          "match": "\\[\\]=|\\[\\]|\\:=|&\\^=|<<=|>>=|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|\\+\\+|--|==|!=|<=|>=|<<|>>|&&|\\|\\||&\\^|[=+\\-*/%&|^!<>]"
-        },
-        {
-          "name": "punctuation.separator.return-type.ond",
-          "match": "->"
+          "match": "\\:=|&\\^=|<<=|>>=|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|\\+\\+|--|==|!=|<=|>=|<<|>>|&&|\\|\\||&\\^|[=+\\-*/%&|^!<>]"
         },
         {
           "name": "punctuation.accessor.ond",
@@ -412,7 +435,7 @@
               "include": "#comments"
             },
             {
-              "include": "#asm-binding-nested"
+              "include": "#nested-parens"
             },
             {
               "include": "$self"
@@ -449,7 +472,7 @@
           "include": "#comments"
         },
         {
-          "include": "#asm-binding-nested"
+          "include": "#nested-parens"
         },
         {
           "include": "$self"
@@ -495,6 +518,52 @@
         },
         {
           "include": "#asm-provisional"
+        }
+      ]
+    },
+    "result-list": {
+      "begin": "->",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.separator.return-type.ond"
+        }
+      },
+      "end": "(?<=\\))|(?=\\S)(?!\\(|/\\*|//)",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "begin": "\\(",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.parens.ond"
+            }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.parens.ond"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "name": "variable.other.readwrite.ond",
+              "match": "(?<![\\p{L}\\p{Nd}_])[\\p{L}_][\\p{L}\\p{Nd}_]*(?=(?:\\s|/\\*(?:[^*]|\\*(?!/))*\\*/)*:)"
+            },
+            {
+              "include": "#nested-parens"
+            },
+            {
+              "include": "#ond-block"
+            },
+            {
+              "include": "$self"
+            }
+          ]
         }
       ]
     }

@@ -87,12 +87,18 @@ const register = "variable.other.readwrite.ond";
 const type = "entity.name.type.ond";
 const label = "entity.name.function.declaration.ond";
 
-test("keeps the current declarations and builtin set", () => {
-    const declaration = grammar.repository.declarations.patterns.find(pattern => pattern.match?.includes("const|func"));
-    const pattern = new RegExp(declaration.match);
-    for (const word of ["const", "func", "struct", "type", "var"]) assert(pattern.test(word));
-    assert.equal(pattern.test("interface"), false);
-    check("load32(0); store32(0, 1); sizeof(u32)", [[0, "load32", call], [0, "store32", call], [0, "sizeof", "support.function.builtin.ond"]]);
+test("keeps declarations and recognizes Ond 0.7 builtins", () => {
+    for (const word of ["const", "func", "interface", "struct", "type", "var"]) check(word, [[0, word, "storage.type.declaration.ond"]]);
+    check("load32(0); store32(0, 1); here(); thisFile(); sizeof(u32)", [
+        [0, "load32", call], [0, "store32", call],
+        [0, "here", "support.function.builtin.ond"], [0, "thisFile", call], [0, "sizeof", call],
+    ]);
+    check("for key, value in items { scores := make(map[u32]string, 4); delete(scores, key) }", [
+        [0, "in", "keyword.control.ond"], [0, "make", "support.function.builtin.ond"],
+        [0, "map", "support.type.builtin.ond"], [0, "string", "support.type.builtin.ond"],
+        [0, "delete", "support.function.builtin.ond"],
+    ]);
+    check("func f() -> (name: string, bool) {}", [[0, "->", "punctuation.separator.return-type.ond"], [0, "name", "variable.other.readwrite.ond"]]);
 });
 
 test("highlights the extended builtin numeric types", () => {
@@ -142,9 +148,9 @@ test("highlights complete integer literals in Ond expressions", () => {
 
 test("preserves builtin and control precedence in root, role, and nested blocks", () => {
     for (const prefix of ["", "role Debug { ", "role Debug { if true { "]) {
-        check(`${prefix}sizeof(u32); alloc[u32](1); if (true) {}`, [
-            [0, "sizeof", "support.function.builtin.ond"],
-            [0, "alloc", "support.function.builtin.ond"],
+        check(`${prefix}here(); delete(items, key); if (true) {}`, [
+            [0, "here", "support.function.builtin.ond"],
+            [0, "delete", "support.function.builtin.ond"],
             [0, "if (", "keyword.control.ond"],
         ]);
     }
@@ -205,9 +211,9 @@ test("limits registers and binding directions to their asm contexts", () => {
 
 test("ordinary multiline asm calls do not affect following Ond code", () => {
     for (const first of ["_ = asm(", "asm("]) {
-        check([first, " 1)", "var y: u32 = sizeof(u32)", "if true {", " var ADD: u32 = 1", "}"], [
+        check([first, " 1)", "var y: string = here()", "if true {", " var ADD: u32 = 1", "}"], [
             [0, "asm", call], [1, "1", "constant.numeric.integer.ond"],
-            [2, "var", "storage.type.declaration.ond"], [2, "sizeof", "support.function.builtin.ond"],
+            [2, "var", "storage.type.declaration.ond"], [2, "here", "support.function.builtin.ond"],
             [3, "if", "keyword.control.ond"], [4, "ADD", null],
         ]);
     }
@@ -230,9 +236,9 @@ test("binding comments are whitespace and RHS comparisons stay ordinary", () => 
 
 test("ordinary role variables keep conversion and subsequent declarations", () => {
     for (const separator of [" ", " /* conversion */ "]) {
-        check(["var role: u8 = 1", "var converted: u32 = role" + separator + "as u32", "var next: u32 = sizeof(u32)"], [
+        check(["var role: u8 = 1", "var converted: u32 = role" + separator + "as u32", "var next: string = here()"], [
             [1, "role", null], [1, "as", "keyword.operator.word.ond"],
-            [2, "var", "storage.type.declaration.ond"], [2, "sizeof", "support.function.builtin.ond"],
+            [2, "var", "storage.type.declaration.ond"], [2, "here", "support.function.builtin.ond"],
         ]);
     }
     check("role asMode { var value: u32 = 1 }", [[0, "role", keyword], [0, "asMode", type]]);
@@ -248,9 +254,9 @@ test("ordinary asm calls close before an independent block", () => {
             tokenize(callLines, grammar, states);
             assert.equal(states.at(-1), 1, `ordinary call left an open grammar frame: ${callLines}`);
             const block = callLines.length;
-            check([...callLines, "/* independent block */", "{ var ADD: u32 = sizeof(u32) }", "if true { var next: u32 = 1 }"], [
+            check([...callLines, "/* independent block */", "{ var ADD: string = here() }", "if true { var next: u32 = 1 }"], [
                 [0, "asm", call], [block + 1, "var", "storage.type.declaration.ond"],
-                [block + 1, "sizeof", "support.function.builtin.ond"], [block + 1, "ADD", null], [block + 2, "if", "keyword.control.ond"],
+                [block + 1, "here", "support.function.builtin.ond"], [block + 1, "ADD", null], [block + 2, "if", "keyword.control.ond"],
             ]);
         }
     }
@@ -258,9 +264,9 @@ test("ordinary asm calls close before an independent block", () => {
 
 test("empty multiline asm bindings enter a same-line body after the closing parenthesis", () => {
     for (const close of [") { ADD r2,r1,r0,0 }", ") /* body */ { ADD r2,r1,r0,0 }"]) {
-        check(["asm(", " /* empty bindings */", close, "var next: u32 = sizeof(u32)"], [
+        check(["asm(", " /* empty bindings */", close, "var next: string = here()"], [
             [0, "asm", call], [2, "ADD", keyword], [2, "r2", register],
-            [3, "var", "storage.type.declaration.ond"], [3, "sizeof", "support.function.builtin.ond"],
+            [3, "var", "storage.type.declaration.ond"], [3, "here", "support.function.builtin.ond"],
         ]);
     }
 });
@@ -272,10 +278,10 @@ test("asm comparisons in member and expression calls do not create assembly stat
             const states = [];
             tokenize(source, grammar, states);
             assert.equal(states.at(-1), 1, "expression call left an open grammar frame: " + source);
-            check([...source, "{ var ADD: u32 = sizeof(u32) }"], [
+            check([...source, "{ var ADD: string = here() }"], [
                 [source.length - 1, "r1", "!variable.other.readwrite.ond"],
                 [source.length, "var", "storage.type.declaration.ond"],
-                [source.length, "sizeof", "support.function.builtin.ond"], [source.length, "ADD", null],
+                [source.length, "here", "support.function.builtin.ond"], [source.length, "ADD", null],
             ]);
         }
     }
@@ -307,9 +313,9 @@ test("terminated standalone asm comparison calls stay ordinary", () => {
             const states = [];
             tokenize([source], grammar, states);
             assert.equal(states.at(-1), 1, "ordinary call left an open grammar frame: " + source);
-            check([source, "{ var ADD: u32 = sizeof(u32) }"], [
+            check([source, "{ var ADD: string = here() }"], [
                 [0, "asm", call], [0, "r1", null],
-                [1, "ADD", null], [1, "sizeof", "support.function.builtin.ond"],
+                [1, "ADD", null], [1, "here", "support.function.builtin.ond"],
             ]);
         }
     }
@@ -320,8 +326,8 @@ test("terminated standalone asm comparison calls stay ordinary", () => {
         const states = [];
         tokenize(source, grammar, states);
         assert.equal(states.at(-1), 1, "ordinary call left an open grammar frame: " + source);
-        check([...source, "{ var ADD: u32 = sizeof(u32) }"], [
-            [1, "r1", null], [2, "ADD", null], [2, "sizeof", "support.function.builtin.ond"],
+        check([...source, "{ var ADD: string = here() }"], [
+            [1, "r1", null], [2, "ADD", null], [2, "here", "support.function.builtin.ond"],
         ]);
     }
     check("asm(r1 <- choose(rhs, nested(1))) { ADD r2,r1,r0,0 };", [
@@ -344,9 +350,9 @@ test("statement comments preserve asm promotion without opening expression conte
         ["// statement comment", "asm(r1 <- value) { ADD r2,r1,r0,0 }"],
     ]) {
         const body = source.findIndex(line => line.includes("ADD"));
-        check([...source, "var next: u32 = sizeof(u32)"], [
+        check([...source, "var next: string = here()"], [
             [body, "ADD", keyword], [body, "r2", register],
-            [source.length, "var", "storage.type.declaration.ond"], [source.length, "sizeof", "support.function.builtin.ond"],
+            [source.length, "var", "storage.type.declaration.ond"], [source.length, "here", "support.function.builtin.ond"],
         ]);
     }
     for (const source of [
@@ -359,9 +365,9 @@ test("statement comments preserve asm promotion without opening expression conte
         const states = [];
         tokenize(source, grammar, states);
         assert.equal(states.at(-1), 1, "ordinary commented call left an open grammar frame");
-        check([...source, "{ var ADD: u32 = sizeof(u32) }"], [
+        check([...source, "{ var ADD: string = here() }"], [
             [source.length - 1, "r1", "!variable.other.readwrite.ond"],
-            [source.length, "ADD", null], [source.length, "sizeof", "support.function.builtin.ond"],
+            [source.length, "ADD", null], [source.length, "here", "support.function.builtin.ond"],
         ]);
     }
 });
@@ -374,10 +380,10 @@ test("comments inside an ambiguous asm argument list wait for a real binding", (
         const states = [];
         tokenize(source, grammar, states);
         assert.equal(states.at(-1), 1, "ordinary commented argument left an open grammar frame");
-        check([...source, "{ var ADD: u32 = sizeof(u32) }"], [
+        check([...source, "{ var ADD: string = here() }"], [
             [0, "asm", call], [1, "1", "constant.numeric.integer.ond"],
             [source.length, "ADD", null], [source.length, "var", "storage.type.declaration.ond"],
-            [source.length, "sizeof", "support.function.builtin.ond"],
+            [source.length, "here", "support.function.builtin.ond"],
         ]);
     }
     for (const source of [
@@ -386,4 +392,116 @@ test("comments inside an ambiguous asm argument list wait for a real binding", (
     ]) {
         check(source, [[0, "asm", call], [1, "r1", register], [1, "ADD", keyword], [1, "r2", register]]);
     }
+});
+
+
+test("0.7 builtins, boundaries, and removed names", () => {
+    for (const name of ["new", "free", "alloc"]) check(name + "()", [[0, name, call]]);
+    check("alloc[u32](1)", [[0, "alloc", "!support.function.builtin.ond"]]);
+    check("len(x); cap(x); append(x, y); make([]u32, 1); here(); delete(m, k)", [
+        [0, "len", "support.function.builtin.ond"],
+        [0, "cap", "support.function.builtin.ond"],
+        [0, "append", "support.function.builtin.ond"],
+        [0, "make", "support.function.builtin.ond"],
+        [0, "here", "support.function.builtin.ond"],
+        [0, "delete", "support.function.builtin.ond"],
+    ]);
+    check("obj.here(); obj.delete(x); map(); 日本語here(); hereabouts(); thisLine(); alignof(u32)", [
+        [0, "here", "entity.name.function.method.ond"],
+        [0, "delete", "entity.name.function.method.ond"],
+        [0, "map", call],
+        [0, "here", "!support.function.builtin.ond", 1],
+        [0, "thisLine", call],
+        [0, "alignof", call],
+    ]);
+    check(["// here() make()", "var text: string = \"delete()\"; var raw: string = `append()`"], [
+        [0, "here", "!support.function.builtin.ond"],
+        [0, "make", "!support.function.builtin.ond"],
+        [1, "delete", "!support.function.builtin.ond"],
+        [1, "append", "!support.function.builtin.ond"],
+    ]);
+    check("var map: u32; var nested: map[string]map[u32]bool; var x = scores[key]; obj.map[k]", [
+        [0, "map", "!support.type.builtin.ond"],
+        [0, "map", "support.type.builtin.ond", 1],
+        [0, "map", "support.type.builtin.ond", 2],
+        [0, "map", "!support.type.builtin.ond", 3],
+    ]);
+    check("operator (v: V) +(n: i32) {}; operator (v: V) [] {}; operator (v: V) []= (n: i32) {}; operator (v: V) len() {}", [
+        [0, "operator", "storage.type.declaration.ond"],
+        [0, "operator", "!storage.type.declaration.ond", 1],
+        [0, "operator", "!storage.type.declaration.ond", 2],
+        [0, "operator", "!storage.type.declaration.ond", 3],
+    ]);
+    check("for role in items {}", [
+        [0, "role", "!meta.role.ond"],
+        [0, "in", "keyword.control.ond"],
+    ]);
+    check("in日本 日本string", [
+        [0, "in", "!keyword.control.ond"],
+        [0, "string", "!support.type.builtin.ond"],
+    ]);
+});
+
+test("keeps named and mixed result lists scoped across lines", () => {
+    check([
+        "func f() -> (",
+        "    name: string,",
+        "    func(i32) -> (inner: u32, bool),",
+        "    bool, ok: bool",
+        ") { var after: string = here() }",
+    ], [
+        [0, "->", "punctuation.separator.return-type.ond"],
+        [1, "name", "variable.other.readwrite.ond"],
+        [2, "inner", "variable.other.readwrite.ond"],
+        [2, "->", "punctuation.separator.return-type.ond"],
+        [3, "ok", "variable.other.readwrite.ond"],
+        [4, "after", "!variable.other.readwrite.ond"],
+        [4, "here", "support.function.builtin.ond"],
+    ]);
+});
+
+test("accepts return lists after newlines or comments and scopes inline structs", () => {
+    check(["func f() ->", "(value: u32, ok: bool) {}"], [
+        [0, "->", "punctuation.separator.return-type.ond"],
+        [1, "value", "variable.other.readwrite.ond"], [1, "ok", "variable.other.readwrite.ond"],
+    ]);
+    check(["func f() -> /* comment */ (value: u32, ok: bool) {}"], [
+        [0, "->", "punctuation.separator.return-type.ond"], [0, "comment", "comment.block.ond"],
+        [0, "value", "variable.other.readwrite.ond"],
+    ]);
+    check("func f() -> (entry: struct { field: u32 }, ok: bool) {}", [
+        [0, "entry", "variable.other.readwrite.ond"],
+        [0, "field", "!variable.other.readwrite.ond"], [0, "ok", "variable.other.readwrite.ond"],
+    ]);
+});
+
+test("recognizes multiline map pointers and arithmetic operator declarations", () => {
+    check(["var index: map[", "    Key]string; map[k] = 42"], [
+        [0, "map", "support.type.builtin.ond"], [1, "map", "!support.type.builtin.ond"],
+    ]);
+    check("var index: map[u32]*Counter; operator (左: 数) +(右: 数) -> 数 {}", [
+        [0, "map", "support.type.builtin.ond"],
+        [0, "operator", "storage.type.declaration.ond"],
+    ]);
+});
+
+test("allows comments between builtins, members, types, and result names", () => {
+    check(["obj. /* note */ here(); obj. delete(k)"], [
+        [0, "note", "comment.block.ond"],
+        [0, "here", "entity.name.function.method.ond"],
+        [0, "delete", "entity.name.function.method.ond"],
+    ]);
+    check(["here /* note */ (); make /* create */ (map /* K */ [Key] /* V */ string)"], [
+        [0, "here", "support.function.builtin.ond"],
+        [0, "note", "comment.block.ond"],
+        [0, "make", "support.function.builtin.ond"],
+        [0, "create", "comment.block.ond"],
+        [0, "map", "support.type.builtin.ond"],
+        [0, "K", "comment.block.ond"],
+        [0, "V", "comment.block.ond"],
+    ]);
+    check("func f() -> (name /*note*/: string) {}", [
+        [0, "name", "variable.other.readwrite.ond"],
+        [0, "note", "comment.block.ond"],
+    ]);
 });
